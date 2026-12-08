@@ -13,10 +13,23 @@ export type BaseEnv = z.infer<typeof baseEnvSchema>;
 
 /** Parses env and throws one readable error listing every problem. Never prints values. */
 export function parseEnv(source: Record<string, string | undefined>): BaseEnv {
-  const result = baseEnvSchema.safeParse(source);
+  return parseWith(baseEnvSchema, source);
+}
+
+export function parseApiEnv(source: Record<string, string | undefined>) {
+  return parseWith(apiEnvSchema, source);
+}
+
+function parseWith<T extends z.ZodType>(schema: T, source: Record<string, string | undefined>): z.infer<T> {
+  const result = schema.safeParse(source);
   if (!result.success) {
     const problems = result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
     throw new Error(`Invalid environment configuration:\n - ${problems.join("\n - ")}`);
   }
   return result.data;
 }
+
+/** Settings only the API needs; the worker must not require the signing secret. */
+export const apiEnvSchema = baseEnvSchema.extend({
+  JWT_ACCESS_SECRET: z.string().min(32),
+});

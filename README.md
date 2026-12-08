@@ -8,7 +8,8 @@ Stack: TypeScript, Node.js, Hono, React with TanStack Start, Tailwind CSS, Postg
 
 ## Run locally
 ```bash
-cp .env.example .env
+cp .env.example .env                       # then set JWT_ACCESS_SECRET (openssl rand -base64 48)
+set -a; source .env; set +a                # for running on the host; Compose reads .env itself
 pnpm install
 docker compose up -d postgres redis      # databases only
 pnpm db:migrate                          # needs DATABASE_URL (export it or use your shell's env)

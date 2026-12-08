@@ -15,11 +15,13 @@
   "dependencies": {
     "@hono/node-server": "^1.19.19",
     "@hooklens/shared": "workspace:*",
+    "@node-rs/argon2": "^2.2.2",
     "bullmq": "^5.0.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "ioredis": "^5.0.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

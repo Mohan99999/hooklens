@@ -1,12 +1,14 @@
 import { serve } from "@hono/node-server";
-import { parseEnv } from "@hooklens/shared";
+import { getConnInfo } from "@hono/node-server/conninfo";
+import { parseApiEnv } from "@hooklens/shared";
 import { sql } from "drizzle-orm";
 import { createApp } from "./app.js";
 import { createDb } from "./db/client.js";
 import { createLogger } from "./lib/logger.js";
+import { redisHitCounter } from "./middleware/rate-limit.js";
 import { createDeliveryQueue, createRedis } from "./queues/index.js";
 
-const env = parseEnv(process.env);
+const env = parseApiEnv(process.env);
 const logger = createLogger("api", env.LOG_LEVEL);
 
 const { db, pool } = createDb(env.DATABASE_URL);
@@ -19,6 +21,14 @@ redis.on("error", (e) => logger.warn("redis_error", { error: e.message }));
 const app = createApp({
   logger,
   webOrigin: env.WEB_ORIGIN,
+  auth: {
+    db,
+    jwtSecret: env.JWT_ACCESS_SECRET,
+    secureCookies: env.NODE_ENV === "production",
+    hit: redisHitCounter(redis),
+    // The socket address. Behind a proxy this must be revisited (Phase 9).
+    clientIp: (c) => getConnInfo(c).remote.address ?? "unknown",
+  },
   checks: [
     { name: "postgres", check: async () => void (await db.execute(sql`select 1`)) },
     { name: "redis", check: async () => void (await redis.ping()) },

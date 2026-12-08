@@ -1,14 +1,16 @@
+import { DrizzleQueryError } from "drizzle-orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { fail } from "@hooklens/shared";
 import { HttpError } from "./lib/errors.js";
 import type { Logger } from "./lib/logger.js";
+import { authRoutes, type AuthDeps } from "./modules/auth/routes.js";
 import { requestId, type AppVars } from "./middleware/request-id.js";
 import { healthRoutes, type HealthCheck } from "./routes/health.js";
 
-export type AppDeps = { logger: Logger; checks: HealthCheck[]; webOrigin?: string };
+export type AppDeps = { logger: Logger; checks: HealthCheck[]; webOrigin?: string; auth?: AuthDeps };
 
-export function createApp({ logger, checks, webOrigin = "http://localhost:5173" }: AppDeps) {
+export function createApp({ logger, checks, webOrigin = "http://localhost:5173", auth }: AppDeps) {
   const app = new Hono<{ Variables: AppVars }>();
 
   app.use("*", requestId);
@@ -27,6 +29,7 @@ export function createApp({ logger, checks, webOrigin = "http://localhost:5173" 
   });
 
   app.route("/", healthRoutes(checks));
+  if (auth) app.route("/api/v1/auth", authRoutes(auth));
 
   app.notFound((c) => c.json(fail("NOT_FOUND", "Route not found", c.get("requestId")), 404));
 
@@ -35,7 +38,9 @@ export function createApp({ logger, checks, webOrigin = "http://localhost:5173" 
     if (err instanceof HttpError) {
       return c.json(fail(err.code, err.message, rid), err.status);
     }
-    logger.error("unhandled_error", { requestId: rid, error: err.message });
+    // Drizzle's message includes the query parameters (emails, password hashes); log only the cause.
+    const error = err instanceof DrizzleQueryError ? (err.cause?.message ?? "query failed") : err.message;
+    logger.error("unhandled_error", { requestId: rid, error });
     return c.json(fail("INTERNAL", "Internal server error", rid), 500);
   });
 

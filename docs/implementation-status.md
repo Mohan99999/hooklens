@@ -4,7 +4,8 @@
 |---|---|
 | 0 Planning | done |
 | 1 Foundation | API, worker, Postgres, Redis verified in Docker; web container added and checked in headless Chrome; awaiting review |
-| 2-10 | not started |
+| 2 Auth and organizations | in progress: steps 1-2 of 5 done (tables, register, login) |
+| 3-10 | not started |
 
 ## Phase 1: what exists (verified 2026-11-27)
 - pnpm workspace: apps/api, apps/worker, apps/web, packages/shared.
@@ -36,3 +37,15 @@
 - shadcn/ui components are present but have not been reviewed line by line.
 - pnpm warns that `pnpm.onlyBuiltDependencies` in apps/web has no effect there.
 - Node 26 locally; images use Node 22 LTS.
+
+## Phase 2, step 1 (2026-12-08)
+- Tables `users`, `organizations`, `organization_members` (role `admin`), `refresh_tokens`; `schema_info` dropped (migrations 0001, 0002).
+- Checked by hand on a scratch database: duplicate email, uppercase email, wrong role and duplicate membership are rejected; deleting a user removes the membership. Not yet automated.
+- Applied to the local development database.
+
+## Phase 2, step 2 (2026-12-08)
+- `POST /api/v1/auth/register` and `/login`: Argon2id, JWT access cookie (15 min), hashed refresh token (7 days), 10 attempts per minute per IP, 503 if Redis is unavailable.
+- 7 integration tests in `apps/api/tests/auth.test.ts`; they are SKIPPED unless `TEST_DATABASE_URL` is set.
+- Not built yet: auth middleware, `me`, refresh, logout, organization routes, web forms.
+- API now requires `JWT_ACCESS_SECRET` (32+ characters).
+- Migrations 0000-0002 also applied to the Neon database named in the local `.env` (it had no tables before).

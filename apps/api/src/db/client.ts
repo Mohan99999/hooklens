@@ -7,3 +7,5 @@ export function createDb(databaseUrl: string) {
   const db = drizzle(pool, { schema });
   return { db, pool };
 }
+
+export type Db = ReturnType<typeof createDb>["db"];
