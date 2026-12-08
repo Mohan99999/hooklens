@@ -1,0 +1,1058 @@
+= HookLens — Complete End-to-End Project Context
+:toc:
+:toclevels: 4
+:sectnums:
+:source-highlighter: highlight.js
+:icons: font
+
+== 1. Project Background and Purpose
+
+HookLens is a portfolio project intended to help its developer strengthen practical full-stack and backend engineering skills and prepare for backend/full-stack developer interviews and a job switch.
+
+The developer has professional experience with TypeScript/JavaScript, Node.js, Hono, PostgreSQL, Drizzle ORM, REST APIs, authentication, validation, Redis, background jobs, scheduled work, cloud storage, AWS, Cloudflare, and integrations with LLM APIs. The project should build on that experience while stretching the developer into deeper engineering concepts: queue design, worker reliability, concurrency, idempotency, transactions, security, observability, testing, and deployment.
+
+
+== 2. Product Summary
+
+HookLens is a webhook delivery, observability, and reliability platform. It allows application developers to register destination URLs, publish events, deliver events asynchronously, inspect each attempt, retry failed deliveries, replay events, and monitor endpoint reliability.
+
+It should feel like a useful developer product—not a CRUD-only demo or a collection of static dashboard screens. All important dashboard information must be backed by real API and database data.
+
+
+== 3. Problem HookLens Solves
+
+When applications integrate with external services, they often send webhook requests. Delivery can fail because a receiving server is down, slow, rate-limiting requests, returning errors, or temporarily unreachable. A production integration needs a way to observe delivery, retry safely, inspect failures, and avoid losing events or producing uncontrolled duplicate work.
+
+HookLens centralizes this workflow:
+
+* Accept and persist events.
+* Match events to subscribed webhook endpoints.
+* Queue delivery work instead of waiting for external HTTP calls.
+* Deliver requests in background workers.
+* Record attempts and responses.
+* Retry transient failures using controlled backoff.
+* Expose delivery history, errors, and replay controls.
+* Protect the delivery system from unsafe destination URLs and abuse.
+
+== 4. Goals and Non-Goals
+
+=== Goals
+
+* Demonstrate a complete, working full-stack product.
+* Practice API design, database modeling, and transaction boundaries.
+* Implement asynchronous work with Redis and BullMQ.
+* Handle failures, retries, duplicate requests, and concurrency.
+* Build a clean React dashboard with real data.
+* Write meaningful unit and integration tests.
+* Run the application locally with Docker Compose.
+* Deploy a carefully scoped version to AWS when cost and security have been reviewed.
+* Produce documentation and a demo that can be discussed confidently in interviews.
+
+=== Non-Goals for the First Version
+
+* Billing or subscription management.
+* Enterprise-grade organization administration.
+* Team invitations and advanced role hierarchies.
+* Complex analytics or data warehouse features.
+* Multi-region infrastructure.
+* Kubernetes.
+* Microservices split across many repositories.
+* Features that add complexity without improving the core webhook delivery experience.
+
+== 5. Main User Roles and User Stories
+
+=== Developer / Workspace Owner
+
+* As a developer, I can register and log in to HookLens.
+* I can create or use a workspace/organization.
+* I can register webhook endpoints and subscribe them to event types.
+* I can create API keys and send events from my application.
+* I can see whether an event was delivered to each destination.
+* I can inspect delivery attempts, response codes, errors, and timing.
+* I can retry or replay a failed delivery.
+* I can disable an endpoint temporarily.
+* I can test an endpoint with a sample event.
+* I can revoke an API key.
+
+== 6. Example End-to-End Scenario
+
+A developer registers an endpoint:
+
+[source,text]
+----
+Name: Orders API
+URL: https://example.com/webhooks/orders
+Subscriptions: order.created, order.updated
+----
+
+The developer's application sends an event to HookLens:
+
+[source,http]
+----
+POST /api/v1/events
+X-HookLens-Key: hl_live_xxx
+Idempotency-Key: order-1001-created
+Content-Type: application/json
+----
+
+[source,json]
+----
+{
+  "event": "order.created",
+  "payload": {
+    "orderId": "ORD-1001",
+    "amount": 2500,
+    "currency": "INR"
+  }
+}
+----
+
+HookLens processes the request:
+
+. Authenticate and validate the API key.
+. Validate the event name and payload shape/size.
+. Check the idempotency key and request hash.
+. Find enabled endpoints subscribed to `order.created` in the caller's organization.
+. In a database transaction, persist the event and create one delivery record per matching endpoint.
+. Arrange reliable enqueueing of those delivery records.
+. Return an accepted response without waiting for the destination server.
+. A worker claims a delivery and sends the signed HTTP request.
+. Record attempt metadata, response status, timing, and a safely bounded response body.
+. Mark the delivery succeeded, or schedule a retry if the failure is transient.
+. After retries are exhausted, mark it failed/exhausted and show it in the dashboard.
+. The developer can inspect the failure and manually retry/replay.
+
+== 7. Core Product Concepts
+
+=== Event
+
+An event represents an application occurrence, such as `order.created` or `user.updated`. Events are stored and can be delivered to multiple subscribed endpoints.
+
+=== Endpoint
+
+An endpoint is a destination URL owned by an organization. It has event subscriptions, enabled/disabled state, a signing secret, and delivery history.
+
+=== Delivery
+
+A delivery represents one event being sent to one endpoint. An event sent to three matching endpoints creates three independent delivery records.
+
+=== Delivery Attempt
+
+An attempt is a single outbound HTTP request made for a delivery. One delivery may have several attempts due to retries.
+
+=== API Key
+
+An organization-scoped credential used by an application to submit events to HookLens.
+
+=== Organization / Workspace
+
+A tenant boundary that owns endpoints, events, deliveries, and API keys. Every data-access path must enforce tenant isolation.
+
+== 8. Technology Stack
+
+Use the following stack unless a documented technical reason requires a change. Avoid unnecessary dependencies.
+
+=== Frontend
+
+* React
+* TypeScript
+* TanStack Start
+* Tailwind CSS
+* shadcn/ui
+* TanStack Query where it is useful for client-side server data
+* React Hook Form
+* Zod
+
+=== Backend
+
+* Node.js
+* TypeScript
+* Hono
+* REST API
+* Zod validation
+
+=== Data and Jobs
+
+* PostgreSQL
+* Drizzle ORM
+* Drizzle migrations
+* Redis
+* BullMQ
+* Separate API and worker processes
+
+=== Quality and Infrastructure
+
+* Vitest
+* Docker
+* Docker Compose
+* Nginx
+* Ubuntu server
+* AWS EC2 for the first deployment
+
+== 9. System Architecture
+
+The application is a monorepo with separately runnable frontend, API, and worker processes. Keep module boundaries understandable. Do not turn it into microservices.
+
+
+[source,text]
+----
+Browser / Dashboard
+       |
+       v
+React + TanStack Start
+       |
+       v
+Hono REST API ---- PostgreSQL (source of truth)
+       |                    |
+       |                    +-- users / organizations
+       |                    +-- endpoints / subscriptions
+       |                    +-- events / deliveries / attempts
+       |                    +-- API keys / idempotency
+       |
+       v
+Redis + BullMQ (job scheduling and queue state)
+       |
+       v
+Webhook Worker(s)
+       |
+       v
+External endpoint URLs (outbound HTTP)
+----
+
+=== Architectural Responsibilities
+
+* Web app: user-facing screens, forms, navigation, filters, data display, and interaction states.
+* API: authentication, authorization, validation, business rules, persistence orchestration, and enqueueing work.
+* PostgreSQL: durable application data and delivery history; source of truth.
+* Redis/BullMQ: queueing, scheduling, worker coordination, and job retry mechanics where appropriate.
+* Worker: outbound HTTP delivery, response/error classification, and delivery state updates.
+* Shared package: schemas, types, constants, and safe shared utilities only.
+
+== 10. Suggested Repository Layout
+
+This is a starting proposal. Claude should inspect the repository and adjust only with justification.
+
+[source,text]
+----
+hooklens/
+├── apps/
+│   ├── api/
+│   │   └── src/
+│   │       ├── app.ts
+││          ├── server.ts
+││          ├── config/
+││          ├── routes/
+││          ├── middleware/
+││          ├── modules/
+││          │   ├── auth/
+││          │   ├── organizations/
+││          │   ├── endpoints/
+││            ├── events/
+││            ├── deliveries/
+││            └── api-keys/
+││          ├── db/
+││            ├── schema/
+││            ├── migrations/
+││            └── client.ts
+││          ├── queues/
+││          ├── workers/
+││          ├── lib/
+││          └── utils/
+││      └── tests/
+││
+│   └── web/
+│       └── src/
+│           ├── routes/
+│           ├── components/
+│           ├── features/
+│           ├── hooks/
+│           ├── lib/
+│           └── types/
+│       └── tests/
+│
+├── packages/
+│   └── shared/
+│       └── src/
+│           ├── schemas/
+│           ├── types/
+│           └── constants/
+├── docker/
+│   └── nginx/
+├── docs/
+├── docker-compose.yml
+├── package.json
+├── pnpm-workspace.yaml
+├── .env.example
+└── README.md
+----
+
+Keep boundaries between HTTP routes, validation, business logic/services, database access, queue producers, workers, and shared schemas. Route handlers should remain thin.
+
+
+== 11. Authentication and Organization Isolation
+
+Implement:
+
+* Registration
+* Login
+* Logout
+* Current-user endpoint
+* Password hashing
+* Secure session or JWT approach (evaluate and document the choice)
+* Protected routes
+* Workspace/organization creation
+* Organization membership
+* Organization-level authorization
+* Organization switching when a user has more than one organization
+
+Security rules:
+
+* Never store plaintext passwords.
+* Validate all user input.
+* Do not return sensitive fields.
+* Enforce access control on the server for every organization-owned resource.
+* Never trust a tenant ID supplied by the client without validating membership.
+* Add tests proving one organization cannot access another organization's resources.
+
+== 12. API Keys
+
+API keys allow external applications to publish events.
+
+Requirements:
+
+* Use cryptographically secure random generation.
+* Use a recognizable prefix, e.g. `hl_live_`.
+* Display the full key only once after creation.
+* Store a cryptographic hash, not the original secret.
+* Allow a human-readable name.
+* Allow revocation.
+* Track created and last-used timestamps.
+* Scope the key to an organization.
+* Authenticate via a dedicated header such as `X-HookLens-Key`.
+* Compare hashes safely and avoid leaking secrets through logs or error responses.
+
+== 13. Endpoint Management
+
+Users can create, view, edit, enable/disable, delete, test, and inspect endpoints.
+
+Endpoint fields:
+
+* Name
+* Destination URL
+* Description
+* Enabled status
+* Event subscriptions
+* Signing secret
+* Created timestamp
+* Last delivery timestamp
+* Success rate
+* Failure count
+
+Endpoint operations must validate destination URLs and enforce organization ownership. Generate secure signing secrets. Support HMAC SHA-256 signing for outbound requests.
+
+Example headers:
+
+[source,http]
+----
+X-HookLens-Event: order.created
+X-HookLens-Delivery: delivery_id
+X-HookLens-Signature: signature
+X-HookLens-Timestamp: timestamp
+----
+
+Define the exact signature input format, timestamp handling, and recipient verification example in documentation. Use constant-time signature comparison in any verifier.
+
+
+== 14. Event Ingestion API
+
+Example endpoint:
+
+[source,http]
+----
+POST /api/v1/events
+----
+
+Example headers:
+
+[source,http]
+----
+X-HookLens-Key: hl_live_xxx
+Idempotency-Key: unique-operation-key
+Content-Type: application/json
+----
+
+Example body:
+
+[source,json]
+----
+{
+  "event": "order.created",
+  "payload": {
+    "orderId": "ORD-1001",
+    "amount": 2500,
+    "currency": "INR"
+  }
+}
+----
+
+Processing requirements:
+
+. Authenticate API key.
+. Validate payload and event type.
+. Check idempotency.
+. Find matching enabled endpoints within the same organization.
+. Persist the event.
+. Create delivery records.
+. Queue the delivery work reliably.
+. Return a response without awaiting remote endpoint delivery.
+
+Return a clear accepted response and event identifier. Document what happens when there are no matching endpoints.
+
+== 15. Delivery Lifecycle
+
+Suggested states:
+
+* `pending`
+* `queued`
+* `processing`
+* `succeeded`
+* `retrying`
+* `failed`
+* `cancelled`
+
+Define legal transitions and ensure state updates are guarded. Do not allow an old worker or duplicate job to overwrite a newer terminal state incorrectly.
+
+A delivery stores event and endpoint references, state, attempt count, maximum attempts, next retry time, creation time, last attempt time, completion time, and any useful failure summary.
+
+Each attempt stores:
+
+* Attempt number
+* Request destination
+* Redacted request headers
+* Request body or a bounded/safe representation
+* HTTP status code
+* Redacted response headers
+* Response body subject to size limits
+* Duration
+* Error information
+* Start and completion timestamps
+
+Do not store secrets or sensitive authorization values in logs or attempt records.
+
+== 16. Retry Policy
+
+Retry transient errors:
+
+* Network errors
+* Connection failures
+* Timeouts
+* HTTP 5xx
+* HTTP 429
+* HTTP 408 where appropriate
+
+Most other 4xx responses are terminal failures unless explicitly configured otherwise.
+
+Use exponential backoff, a maximum attempt count, a maximum delay, and optional jitter. A configurable illustrative schedule might be immediate, 5 seconds, 15 seconds, 45 seconds, and 2 minutes. Do not hard-code example values without configuration.
+
+Support:
+
+* Automatic retry
+* Manual retry
+* Replay after exhaustion
+* Retry history
+* Cancellation where feasible
+
+Prevent retry storms and duplicate jobs. Respect `Retry-After` for 429 responses where supported and bounded by policy. Explain the retry algorithm, state transitions, and attempt-count semantics.
+
+== 17. Queue and Worker Reliability
+
+Workers must:
+
+* Run separately from the API process.
+* Process jobs with configurable concurrency.
+* Enforce outbound request timeouts.
+* Bound response sizes.
+* Handle crashes and restarts.
+* Use graceful shutdown.
+* Recover stalled work.
+* Avoid duplicate processing where possible.
+* Update delivery state safely.
+* Avoid recording success if persistence of the result fails.
+
+PostgreSQL is the durable source of truth. Redis/BullMQ are not the sole source of delivery history.
+
+Document queue/database failure windows. Consider how a delivery row can exist without a queue job and how a queue job may be repeated. For a robust design, evaluate a transactional outbox or a recoverable enqueue/reconciliation approach rather than assuming a database transaction and Redis enqueue are atomic.
+
+== 18. Idempotency, Transactions, and Concurrency
+
+Event idempotency requirements:
+
+* Accept an idempotency key.
+* Scope it by organization and API operation.
+* Persist key and request hash.
+* Repeated requests with the same key and same request should return the original result.
+* Reuse with a different payload should return a conflict.
+* Concurrent submissions must be handled using unique constraints and transactions, not only application-level checks.
+
+Prevent duplicate deliveries for the same event/endpoint combination using database uniqueness constraints.
+
+Use transactions and atomic operations where appropriate. Explain transaction boundaries, isolation concerns, race conditions, and how multiple workers avoid conflicting state changes.
+
+== 19. SSRF and Outbound Request Security
+
+This is a critical requirement. HookLens makes requests to URLs supplied by users, so outbound delivery must be hardened against Server-Side Request Forgery.
+
+Protect against:
+
+* Localhost and loopback
+* Private IPv4 ranges
+* Private IPv6 ranges
+* Link-local addresses
+* Cloud metadata endpoints
+* Internal network destinations
+* Non-HTTP/HTTPS schemes
+* Redirects to blocked destinations
+* DNS rebinding and resolution changes
+
+Never fetch arbitrary user URLs without validation. Validate URL format, resolve hostnames, validate the resolved address, and ensure destination validation is tied to the actual connection to mitigate rebinding. Either disable redirects or validate every redirect target. Do not allow requests to reach cloud metadata or internal services.
+
+Also implement:
+
+* Rate limiting
+* Payload size limits
+* Request timeouts
+* Response size limits
+* CORS allowlist
+* Input validation
+* Secure logging and redaction
+* Safe handling of sensitive headers
+
+Do not label SSRF protection complete unless destination IP validation is enforced at connection time and DNS rebinding/redirect risks are addressed.
+
+== 20. Dashboard UX and Pages
+
+Build a professional, developer-oriented SaaS dashboard inspired by Stripe, Linear, Vercel, and GitHub. It should be responsive, clean, minimal, and information-dense without feeling crowded. Use consistent typography, spacing, subtle borders, and a light theme initially.
+
+Avoid giant cards, excessive gradients, unnecessary animations, fake analytics, purely decorative UI, and buttons without real behavior.
+
+=== Sidebar
+
+* Overview
+* Events
+* Endpoints
+* Deliveries
+* API Keys
+* Settings
+
+=== Overview
+
+Show real metrics:
+
+* Total events
+* Successful deliveries
+* Failed deliveries
+* Pending deliveries
+* Success rate
+* Average delivery duration
+* Recent events
+* Recent failures
+* Endpoint health
+
+=== Events List and Detail
+
+List fields: event ID, event type, creation time, payload preview, delivery count, status summary.
+
+Support pagination, search, and filters.
+
+Event detail: metadata, JSON payload viewer, linked deliveries, and event/delivery timeline.
+
+=== Endpoints List and Detail
+
+List: status, URL, subscriptions, success rate, last delivery, and actions.
+
+Details: configuration, health, history, failures, retry controls, and test endpoint action.
+
+=== Deliveries List and Detail
+
+List fields: state, endpoint, event type, HTTP status, attempt count, duration, timestamp.
+
+Filters: status, date range, endpoint, and event type.
+
+Detail: payload, destination, request/response data with redaction, attempt timeline, errors, retry, and replay actions.
+
+=== API Keys
+
+List key names, creation date, last-used date, and status. Create keys, reveal once, copy, and revoke.
+
+=== UX Quality Requirements
+
+* Loading states
+* Empty states
+* Error states
+* Form validation messages
+* Confirmation for destructive actions
+* Pagination and filtering behavior
+* Responsive layout
+* Accessibility basics, keyboard navigation, and labels
+* No fake metrics or dead controls
+
+== 21. Database Design
+
+Use PostgreSQL and Drizzle. Candidate tables:
+
+* `users`
+* `organizations`
+* `organization_members`
+* `sessions` (if session auth is selected)
+* `api_keys`
+* `webhook_endpoints`
+* `endpoint_event_subscriptions`
+* `events`
+* `deliveries`
+* `delivery_attempts`
+* `idempotency_keys`
+* `outbox_events` (evaluate if transactional outbox is selected)
+
+Design requirements:
+
+* Foreign keys
+* Unique constraints
+* Appropriate indexes
+* Timestamps
+* Organization/tenant isolation
+* Safe delete and history retention behavior
+* Appropriate enum/status representation
+* No unnecessary denormalization
+
+Before migrations are created, document each table, relationship, uniqueness constraints, indexes and rationale, and transaction boundaries. Review the design first; do not create migrations before schema review.
+
+== 22. REST API Standards
+
+Use REST-style endpoints, consistent validation, and error handling.
+
+Example response:
+
+[source,json]
+----
+{
+  "success": true,
+  "data": {},
+  "error": null
+}
+----
+
+Implement:
+
+* Authentication and authorization
+* Input validation
+* Pagination
+* Filtering
+* Sorting where appropriate
+* Correct HTTP status codes
+* Consistent error responses
+* Request/correlation IDs
+* Rate limits
+
+Example list endpoint:
+
+[source,http]
+----
+GET /api/v1/deliveries?page=1&limit=20&status=failed
+----
+
+Avoid endpoint duplication. Provide OpenAPI documentation if feasible.
+
+== 23. Observability
+
+Implement structured logging, request IDs, API error logs, worker logs, delivery logs, health endpoints, and dependency checks.
+
+Health endpoints:
+
+* `/health` — process health
+* `/health/ready` — readiness and critical dependency checks
+
+Do not expose passwords, API keys, tokens, signing secrets, or sensitive request headers.
+
+== 24. Testing Strategy
+
+Tests are required; do not report a test as passing unless it was run and its result observed.
+
+=== Unit Tests
+
+Cover:
+
+* Input validation
+* Retry delay calculation
+* Error classification
+* Signature creation
+* Idempotency logic
+* Delivery state transitions
+* Redaction rules
+
+=== Integration Tests
+
+Cover:
+
+* Registration and authentication
+* API key authentication/revocation
+* Endpoint creation and subscriptions
+* Event ingestion
+* Event-to-endpoint matching
+* Delivery creation
+* Queue processing
+* Database persistence
+* Organization isolation
+
+=== Reliability Scenarios
+
+Simulate:
+
+* Destination returns 200
+* Destination returns 400
+* Destination returns 408
+* Destination returns 429
+* Destination returns 500
+* Timeout
+* Connection refused
+* Invalid destination
+* Duplicate event submission
+* Concurrent event submission
+* Worker crash/restart
+* Redis unavailable
+* PostgreSQL unavailable
+* Endpoint changes or becomes invalid
+* Retry exhaustion
+* Manual replay
+* Oversized response
+* Redirect to a blocked destination
+
+== 25. Local Development and Docker
+
+The application should be runnable locally through Docker Compose with frontend, API, worker, PostgreSQL, Redis, and Nginx as appropriate.
+
+Provide:
+
+* `.env.example`
+* Docker Compose configuration
+* Database migrations
+* Development scripts
+* Seed data
+* Test commands
+* Clear setup documentation
+
+Never commit actual credentials. Keep local and production configurations separate.
+
+== 26. AWS Deployment Plan
+
+Initial target: one Ubuntu EC2 instance, using Docker Compose for the web application, API, worker, PostgreSQL, Redis, and Nginx. This is a learning/portfolio deployment, not an assumption of production-grade high availability.
+
+Deployment considerations:
+
+* SSH key authentication
+* Security groups with minimum necessary ports
+* Restrict SSH to the developer's IP when practical
+* HTTP 80 and HTTPS 443
+* Do not publicly expose PostgreSQL or Redis
+* Secure environment variables/secrets
+* Persistent database volume
+* Nginx reverse proxy
+* HTTPS certificate setup
+* Container restart policies
+* Backup and restore plan
+* Logs and disk-space monitoring
+* Document deployment and recovery
+
+Do not create AWS resources or incur costs without explaining expected charges and obtaining explicit approval. Free Tier eligibility depends on account, region, dates, resource type, and usage; verify it instead of assuming.
+
+== 27. Development Rules for Claude Code
+
+Claude should act as a senior engineer and pragmatic mentor, but should not take over the project in one giant generation.
+
+* Inspect the existing repository before changing it.
+* Confirm Node version, package manager, runtime, and environment.
+* Do not generate the entire application at once.
+* Work in small, reviewable phases.
+* Explain phase goals and design before implementation.
+* Implement one coherent feature at a time.
+* Run relevant lint, typecheck, build, and tests.
+* Fix failures before moving forward.
+* Do not claim commands were executed if they were not.
+* Do not leave fake UI, placeholder actions, or nonfunctional controls.
+* Avoid unnecessary abstractions and overengineering.
+* Do not change the agreed stack without explanation and approval.
+* Keep code readable and use clear naming.
+* Maintain README, architecture docs, roadmap, and status.
+* Inspect files before overwriting.
+* Never expose secrets.
+* Use secure defaults.
+
+At the end of every phase, report:
+
+* Implemented work
+* Files created/modified
+* Architecture decisions and rationale
+* Commands run
+* Test/build results
+* Known issues or limitations
+* Next proposed phase
+
+== 28. Learning and Mentorship Mode
+
+The developer is learning while building. For significant backend features, explain concisely:
+
+* What problem does this solve?
+* Why did we choose this design?
+* How does it work end to end?
+* What alternatives exist?
+* What edge cases matter?
+* What could fail in production?
+* What interview questions could follow?
+
+Do not explain every trivial line. Focus on system behavior, business logic, architecture, data flow, SQL, transactions, reliability, and security. Maintain `docs/learning-notes.md` as the project evolves.
+
+== 29. Project Phases and Roadmap
+
+Do not implement every phase in one pass.
+
+=== Phase 0 — Repository Inspection and Planning
+
+* Inspect repository and environment.
+* Confirm Node, package manager, and tools.
+* Identify risks, scope, and constraints.
+* Propose architecture and monorepo structure.
+* Create documentation and roadmap.
+* Present the Phase 1 plan for review.
+
+=== Phase 1 — Foundation
+
+* Monorepo and workspace setup
+* TypeScript configuration
+* Hono API skeleton
+* React/TanStack Start app
+* PostgreSQL setup
+* Redis setup
+* Docker Compose
+* Environment validation
+* Health endpoints
+* Basic scripts and developer documentation
+
+=== Phase 2 — Authentication and Organizations
+
+* Register/login/logout
+* Authentication middleware
+* User/current-user functionality
+* Organization creation and membership
+* Tenant authorization
+* Isolation tests
+
+=== Phase 3 — Endpoints and API Keys
+
+* Endpoint CRUD
+* Event subscriptions
+* Signing secrets
+* API key create/list/revoke
+* Endpoint validation and security checks
+
+=== Phase 4 — Event Ingestion
+
+* Event API
+* Validation
+* Idempotency
+* Database transactions
+* Matching endpoint subscriptions
+* Delivery record creation
+* Reliable queueing strategy
+
+=== Phase 5 — Queue and Worker
+
+* BullMQ and Redis
+* Independent worker
+* HTTP delivery
+* Attempt tracking
+* Timeout handling
+* Status updates
+
+=== Phase 6 — Reliability
+
+* Exponential backoff
+* Retry policy
+* Retry-After handling
+* Exhausted/dead-letter behavior
+* Replay and manual retry
+* Concurrency control
+* Worker recovery
+* Reconciliation for missed queue work
+
+=== Phase 7 — Dashboard
+
+* Overview metrics
+* Events list/detail
+* Endpoints list/detail
+* Deliveries list/detail
+* API keys
+* Filters and pagination
+* Real data and meaningful UX states
+
+=== Phase 8 — Testing and Hardening
+
+* Unit tests
+* Integration tests
+* Reliability simulations
+* Security checks
+* Logging
+* Performance review
+* Tenant isolation review
+
+=== Phase 9 — Deployment
+
+* Production Docker configuration
+* Nginx
+* EC2 deployment
+* HTTPS
+* Persistent data
+* Backups and recovery
+* Deployment documentation
+
+=== Phase 10 — Portfolio Readiness
+
+* High-quality README
+* Architecture diagram
+* API documentation
+* Screenshots
+* Demo walkthrough
+* Resume-ready project description based on completed work
+* Interview preparation notes
+
+== 30. Scope and Priority Guidance
+
+Keep the MVP focused.
+
+=== Priority 1: Core Product
+
+* Event ingestion
+* Endpoint registration and subscriptions
+* Queue and worker
+* Delivery engine
+* Retry system
+* Delivery history
+* Functional dashboard
+
+=== Priority 2: Engineering Quality
+
+* Authentication
+* API keys
+* Idempotency
+* Tenant isolation
+* SSRF protection
+* Tests
+
+=== Priority 3: Useful Improvements
+
+* Endpoint health
+* Analytics based on real data
+* Replay controls
+* Advanced filtering
+
+=== Priority 4: Defer
+
+* Billing
+* Enterprise role systems
+* Invitations
+* Advanced analytics
+* Complex customization
+
+Simplify secondary features if they threaten completion. Preserve the delivery engine and its reliability concepts.
+
+== 31. Definition of Done
+
+The portfolio MVP is complete when:
+
+* It runs locally using documented commands.
+* Users can authenticate.
+* A user can register and configure a webhook endpoint.
+* An application can submit an event through the API.
+* The event is persisted.
+* Matching delivery records are created.
+* Work is queued and processed by a worker.
+* The worker sends the webhook request.
+* Attempt outcomes are recorded.
+* Transient failures retry according to policy.
+* Retry exhaustion is visible and recoverable through manual replay.
+* Delivery history and failure details are available in the UI.
+* Core security controls are implemented and tested.
+* Important behaviors have automated tests.
+* Docker-based local setup works.
+* Deployment is completed or clearly documented.
+* README and architecture documentation explain the system.
+* The developer can explain major design decisions and failure handling.
+
+== 32. Start Instructions for Claude Code
+
+When Claude Code first opens this project:
+
+. Read this complete document.
+. Inspect the current repository; do not assume it is empty.
+. Check the available environment, Node version, package manager, and tools.
+. Do not immediately generate application code.
+. Identify unclear requirements, contradictions, risks, and scope concerns.
+. Propose architecture and a practical monorepo structure.
+. Create or update these initial documents:
+** `README.md`
+** `docs/architecture.md`
+** `docs/roadmap.md`
+** `docs/learning-notes.md`
+** `docs/implementation-status.md`
+. Present the Phase 1 plan and wait for review/approval before implementation.
+
+
+After Phase 0 is reviewed, implement Phase 1 only. Work in small steps, run checks, report results accurately, and do not start Phase 2 without approval.
+
+
+== 33. Feature Review Loop
+
+For each major feature, use this cycle:
+
+. Claude proposes the feature design and data flow.
+. Claude implements one bounded slice.
+. Claude runs the relevant checks and tests.
+. The developer reviews the files and learns the important behavior.
+. Discuss bugs, edge cases, and tradeoffs.
+. Only then proceed to the next slice.
+
+The developer should be able to explain in an interview:
+
+* Why webhook delivery is asynchronous.
+* Why a queue is used and what Redis/BullMQ do.
+* How worker crash/recovery works.
+* How retry/backoff is calculated.
+* How idempotency prevents duplicate event creation.
+* How duplicate delivery jobs are controlled.
+* Where database transactions are used.
+* How concurrent workers behave.
+* Why indexes exist and how queries are analyzed.
+* How organization isolation is enforced.
+* How failed deliveries are diagnosed.
+* How webhook signatures are generated and verified.
+* How SSRF protection is implemented.
+* What consistency gaps can exist between PostgreSQL and Redis and how the system recovers.
+
+== 34. Portfolio and Interview Positioning
+
+HookLens should eventually be described on a resume only according to features actually implemented, tested, and understood. Do not claim production-grade reliability or complete security based only on generated code.
+
+Potential discussion areas include Node.js/TypeScript APIs, PostgreSQL and Drizzle, Redis/BullMQ, background workers, idempotency, retry scheduling, transaction design, concurrency, webhook signing, SSRF defense, React dashboard, testing, Docker, and AWS deployment.
+
+The strongest portfolio result is not a large feature list. It is a deployed, demonstrable system with a clear event-to-delivery flow, meaningful failure handling, automated tests, architecture documentation, and the developer's ability to explain how it works.
+
+== 35. Source of Truth and Change Management
+
+This document is the primary product and engineering context for HookLens. If requirements change:
+
+* Update this document.
+* Record the reason for the change.
+* Update architecture, roadmap, and implementation status as necessary.
+* Keep the implementation aligned with the approved scope.
+* Avoid allowing undocumented decisions to accumulate.
+
+If this document conflicts with a later explicit, approved decision, clarify the conflict and update the specification rather than silently choosing a direction.
+'''

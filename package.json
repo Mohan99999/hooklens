@@ -1,0 +1,25 @@
+{
+  "name": "hooklens",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "dev:api": "pnpm --filter @hooklens/api dev",
+    "dev:worker": "pnpm --filter @hooklens/worker dev",
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "typecheck": "pnpm build:shared && pnpm -r typecheck",
+    "test": "pnpm build:shared && pnpm -r test",
+    "db:generate": "pnpm --filter @hooklens/api db:generate",
+    "db:migrate": "pnpm --filter @hooklens/api db:migrate",
+    "build:shared": "pnpm --filter @hooklens/shared build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "type": "module"
+}
