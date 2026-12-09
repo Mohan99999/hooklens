@@ -1,40 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
 import { FormError } from "@/components/form"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { createOrganization, listOrganizations, logout, type User } from "@/lib/auth"
+import { createOrganization, logout, type Organization, type User } from "@/lib/auth"
 
-const STORAGE_KEY = "hooklens.organization" // an id only, never a token
-
-const readStored = () => {
-  try {
-    return localStorage.getItem(STORAGE_KEY)
-  } catch {
-    return null
-  }
-}
-
-export function AccountBar({ user }: { user: User }) {
+export function AccountBar({ user, list, current, select, loadError }: {
+  user: User
+  list: Organization[]
+  current?: Organization
+  select: (id: string) => void
+  loadError?: string
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [selected, setSelected] = useState(readStored)
   const [newName, setNewName] = useState<string | null>(null)
-  const organizations = useQuery({ queryKey: ["organizations"], queryFn: listOrganizations })
-
-  const list = organizations.data?.organizations ?? []
-  // A stored id that is not in this user's list (another account, old data) is ignored.
-  const current = list.find((o) => o.id === selected) ?? list[0]
-
-  const select = (id: string) => {
-    setSelected(id)
-    try {
-      localStorage.setItem(STORAGE_KEY, id)
-    } catch {
-      // The choice just will not be remembered.
-    }
-  }
 
   const create = useMutation({
     mutationFn: createOrganization,
@@ -98,7 +79,7 @@ export function AccountBar({ user }: { user: User }) {
         </Button>
       </div>
       <div className="mt-2 empty:hidden">
-        <FormError message={(organizations.error ?? create.error ?? signOut.error)?.message} />
+        <FormError message={loadError ?? (create.error ?? signOut.error)?.message} />
       </div>
     </header>
   )

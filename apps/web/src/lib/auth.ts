@@ -13,7 +13,7 @@ export class ApiRequestError extends Error {
 
 const request = createSession(API_URL)
 
-async function call<T>(path: string, body?: unknown, method = body ? "POST" : "GET"): Promise<T> {
+export async function call<T>(path: string, body?: unknown, method = body ? "POST" : "GET"): Promise<T> {
   const res = await request(path, {
     method,
     ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),

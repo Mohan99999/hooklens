@@ -5,7 +5,7 @@
 | 0 Planning | done |
 | 1 Foundation | API, worker, Postgres, Redis verified in Docker; web container added and checked in headless Chrome; awaiting review |
 | 2 Auth and organizations | all 5 steps built; awaiting review |
-| 3 Endpoints and API keys | in progress: steps 1-4 of 5 done (API complete; dashboard pages remain) |
+| 3 Endpoints and API keys | all 5 steps built; awaiting review |
 | 4-10 | not started |
 
 ## Phase 1: what exists (verified 2026-11-27)
@@ -96,3 +96,10 @@
 - At most 20 active keys per organization; revoked rows are kept and have no cleanup.
 - Keys cannot yet be USED to authenticate anything: that and `last_used_at` arrive in Phase 4.
 - Not built yet: dashboard pages (step 5).
+
+## Phase 3, step 5 (2026-12-09)
+- Dashboard pages: endpoints (list, create, detail, edit, enable/disable, delete, rotate secret) and API keys (create, copy, revoke).
+- Navigation also shown on narrow screens.
+- A headless Chrome journey passed against a host run of the current code (one-off script, NOT in the repository). The web Docker image builds.
+- Not verified: the Copy button's clipboard write, keyboard-only use, the full new stack in Docker Compose.
+- Not shown, because deliveries do not exist yet: success rate, failure count, last delivery, history, test endpoint.

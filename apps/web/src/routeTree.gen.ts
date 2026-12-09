@@ -13,6 +13,9 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
+import { Route as AppApiKeysRouteImport } from './routes/_app.api-keys'
+import { Route as AppEndpointsIndexRouteImport } from './routes/_app.endpoints.index'
+import { Route as AppEndpointsEndpointIdRouteImport } from './routes/_app.endpoints.$endpointId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -33,30 +36,74 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppApiKeysRoute = AppApiKeysRouteImport.update({
+  id: '/api-keys',
+  path: '/api-keys',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEndpointsIndexRoute = AppEndpointsIndexRouteImport.update({
+  id: '/endpoints/',
+  path: '/endpoints/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEndpointsEndpointIdRoute = AppEndpointsEndpointIdRouteImport.update({
+  id: '/endpoints/$endpointId',
+  path: '/endpoints/$endpointId',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/api-keys': typeof AppApiKeysRoute
+  '/endpoints/$endpointId': typeof AppEndpointsEndpointIdRoute
+  '/endpoints/': typeof AppEndpointsIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/api-keys': typeof AppApiKeysRoute
   '/': typeof AppIndexRoute
+  '/endpoints/$endpointId': typeof AppEndpointsEndpointIdRoute
+  '/endpoints': typeof AppEndpointsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/_app/api-keys': typeof AppApiKeysRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/endpoints/$endpointId': typeof AppEndpointsEndpointIdRoute
+  '/_app/endpoints/': typeof AppEndpointsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/register'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/register'
+    | '/api-keys'
+    | '/endpoints/$endpointId'
+    | '/endpoints/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/register' | '/'
-  id: '__root__' | '/_app' | '/login' | '/register' | '/_app/'
+  to:
+    | '/login'
+    | '/register'
+    | '/api-keys'
+    | '/'
+    | '/endpoints/$endpointId'
+    | '/endpoints'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/login'
+    | '/register'
+    | '/_app/api-keys'
+    | '/_app/'
+    | '/_app/endpoints/$endpointId'
+    | '/_app/endpoints/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -95,15 +142,42 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/api-keys': {
+      id: '/_app/api-keys'
+      path: '/api-keys'
+      fullPath: '/api-keys'
+      preLoaderRoute: typeof AppApiKeysRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/endpoints/': {
+      id: '/_app/endpoints/'
+      path: '/endpoints'
+      fullPath: '/endpoints/'
+      preLoaderRoute: typeof AppEndpointsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/endpoints/$endpointId': {
+      id: '/_app/endpoints/$endpointId'
+      path: '/endpoints/$endpointId'
+      fullPath: '/endpoints/$endpointId'
+      preLoaderRoute: typeof AppEndpointsEndpointIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppApiKeysRoute: typeof AppApiKeysRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppEndpointsEndpointIdRoute: typeof AppEndpointsEndpointIdRoute
+  AppEndpointsIndexRoute: typeof AppEndpointsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppApiKeysRoute: AppApiKeysRoute,
   AppIndexRoute: AppIndexRoute,
+  AppEndpointsEndpointIdRoute: AppEndpointsEndpointIdRoute,
+  AppEndpointsIndexRoute: AppEndpointsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

@@ -1,13 +1,15 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { LayoutDashboard, Webhook } from "lucide-react"
+import { KeyRound, LayoutDashboard, Link2, Webhook } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
-type NavItem = { label: string; icon: LucideIcon; to: "/" }
+type NavItem = { label: string; icon: LucideIcon; to: "/" | "/endpoints" | "/api-keys" }
 
 // Add a link only when its page exists: no dead controls (spec section 20).
 const NAV: { section: string; items: NavItem[] }[] = [
   { section: "Overview", items: [{ label: "System status", icon: LayoutDashboard, to: "/" }] },
+  { section: "Webhooks", items: [{ label: "Endpoints", icon: Link2, to: "/endpoints" }] },
+  { section: "Settings", items: [{ label: "API keys", icon: KeyRound, to: "/api-keys" }] },
 ]
 
 export function AppShell({ header, children }: { header?: ReactNode; children: ReactNode }) {
@@ -29,6 +31,7 @@ export function AppShell({ header, children }: { header?: ReactNode; children: R
                   <li key={item.label}>
                     <Link
                       to={item.to}
+                      activeOptions={{ exact: item.to === "/" }}
                       activeProps={{ className: "bg-accent text-accent-foreground" }}
                       className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
                     >
@@ -44,6 +47,14 @@ export function AppShell({ header, children }: { header?: ReactNode; children: R
       </aside>
       <div className="min-w-0 flex-1">
         {header}
+        {/* The sidebar is hidden on narrow screens, so they get the same links here. */}
+        <nav aria-label="Main (small screens)" className="flex gap-4 border-b px-6 py-2 text-sm md:hidden">
+          {NAV.flatMap((group) => group.items).map((item) => (
+            <Link key={item.to} to={item.to} activeOptions={{ exact: item.to === "/" }} activeProps={{ className: "font-medium text-primary" }}>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
         <main className="mx-auto max-w-6xl px-6 py-10 md:px-10">{children}</main>
       </div>
     </div>
