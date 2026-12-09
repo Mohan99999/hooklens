@@ -5,7 +5,7 @@
 | 0 Planning | done |
 | 1 Foundation | API, worker, Postgres, Redis verified in Docker; web container added and checked in headless Chrome; awaiting review |
 | 2 Auth and organizations | all 5 steps built; awaiting review |
-| 3 Endpoints and API keys | in progress: steps 1-2 of 5 done (tables, URL checks) |
+| 3 Endpoints and API keys | in progress: steps 1-3 of 5 done (tables, URL checks, endpoint API) |
 | 4-10 | not started |
 
 ## Phase 1: what exists (verified 2026-11-27)
@@ -79,6 +79,14 @@
 
 ## Phase 3, step 2 (2026-12-09)
 - `apps/api/src/lib/destination.ts`: scheme, credential, length and resolved-address checks; 52 test cases.
-- NOT used by any route yet (step 3), and NOT complete SSRF protection: no check at connection time, no redirect handling (Phase 5).
+- Used by the endpoint API since step 3. NOT complete SSRF protection: no check at connection time, no redirect handling (Phase 5).
 - Lives in the API app; the worker will need it in Phase 5, so it must move to a server-only shared package then.
 - A lookup that times out is refused, but the underlying system lookup is not cancelled.
+
+## Phase 3, step 3 (2026-12-09)
+- Endpoint create, list, view, update, soft delete and secret rotation under `/api/v1/organizations/:orgId/endpoints`.
+- Signing secrets: AES-256-GCM, bound to the endpoint id, shown only at creation and rotation.
+- Limits: 50 endpoints per organization (safe under concurrency), 30 writes per minute per user.
+- API now requires `SECRET_ENCRYPTION_KEY`. No way to re-encrypt existing secrets under a new key.
+- No pagination on the list (bounded by the limit of 50). Migration 0003 is not applied to Neon.
+- Not built yet: API keys (step 4), dashboard pages (step 5).

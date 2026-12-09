@@ -5,13 +5,14 @@ import { fail } from "@hooklens/shared";
 import { HttpError } from "./lib/errors.js";
 import type { Logger } from "./lib/logger.js";
 import { authRoutes, type AuthDeps } from "./modules/auth/routes.js";
+import { endpointRoutes, type EndpointDeps } from "./modules/endpoints/routes.js";
 import { organizationRoutes } from "./modules/organizations/routes.js";
 import { requestId, type AppVars } from "./middleware/request-id.js";
 import { healthRoutes, type HealthCheck } from "./routes/health.js";
 
-export type AppDeps = { logger: Logger; checks: HealthCheck[]; webOrigin?: string; auth?: AuthDeps };
+export type AppDeps = { logger: Logger; checks: HealthCheck[]; webOrigin?: string; auth?: AuthDeps; endpoints?: EndpointDeps };
 
-export function createApp({ logger, checks, webOrigin = "http://localhost:5173", auth }: AppDeps) {
+export function createApp({ logger, checks, webOrigin = "http://localhost:5173", auth, endpoints }: AppDeps) {
   const app = new Hono<{ Variables: AppVars }>();
 
   app.use("*", requestId);
@@ -33,6 +34,9 @@ export function createApp({ logger, checks, webOrigin = "http://localhost:5173",
   if (auth) {
     app.route("/api/v1/auth", authRoutes(auth, webOrigin));
     app.route("/api/v1/organizations", organizationRoutes(auth, webOrigin));
+    if (endpoints) {
+      app.route("/api/v1/organizations/:orgId/endpoints", endpointRoutes(auth, endpoints, webOrigin));
+    }
   }
 
   app.notFound((c) => c.json(fail("NOT_FOUND", "Route not found", c.get("requestId")), 404));

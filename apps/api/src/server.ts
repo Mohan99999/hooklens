@@ -29,6 +29,11 @@ const app = createApp({
     // The socket address. Behind a proxy this must be revisited (Phase 9).
     clientIp: (c) => getConnInfo(c).remote.address ?? "unknown",
   },
+  endpoints: {
+    encryptionKey: env.SECRET_ENCRYPTION_KEY,
+    production: env.NODE_ENV === "production",
+    allowPrivate: env.ALLOW_PRIVATE_DESTINATIONS,
+  },
   checks: [
     { name: "postgres", check: async () => void (await db.execute(sql`select 1`)) },
     { name: "redis", check: async () => void (await redis.ping()) },

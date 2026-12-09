@@ -30,6 +30,17 @@ function parseWith<T extends z.ZodType>(schema: T, source: Record<string, string
 }
 
 /** Settings only the API needs; the worker must not require the signing secret. */
-export const apiEnvSchema = baseEnvSchema.extend({
-  JWT_ACCESS_SECRET: z.string().min(32),
-});
+export const apiEnvSchema = baseEnvSchema
+  .extend({
+    JWT_ACCESS_SECRET: z.string().min(32),
+    // Encrypts endpoint signing secrets. Changing it makes stored secrets unreadable.
+    SECRET_ENCRYPTION_KEY: z.string().regex(/^[0-9a-fA-F]{64}$/, "must be 64 hex characters"),
+    ALLOW_PRIVATE_DESTINATIONS: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
+  })
+  .refine((env) => !(env.NODE_ENV === "production" && env.ALLOW_PRIVATE_DESTINATIONS), {
+    path: ["ALLOW_PRIVATE_DESTINATIONS"],
+    message: "must not be enabled in production",
+  });
