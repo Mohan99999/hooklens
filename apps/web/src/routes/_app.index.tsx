@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { API_URL, fetchReady } from '@/lib/api'
 import { PageHeader, Panel, StatTile } from '@/components/page'
@@ -8,16 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
-export const Route = createFileRoute('/')({ component: Home })
-
-function Home() {
-  const [client] = useState(() => new QueryClient())
-  return (
-    <QueryClientProvider client={client}>
-      <Status />
-    </QueryClientProvider>
-  )
-}
+export const Route = createFileRoute('/_app/')({ component: Status })
 
 function Status() {
   const { data, error, isPending, isFetching, refetch } = useQuery({

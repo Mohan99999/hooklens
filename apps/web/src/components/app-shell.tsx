@@ -10,7 +10,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
   { section: "Overview", items: [{ label: "System status", icon: LayoutDashboard, to: "/" }] },
 ]
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ header, children }: { header?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-background md:flex">
@@ -43,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </aside>
       <div className="min-w-0 flex-1">
+        {header}
         <main className="mx-auto max-w-6xl px-6 py-10 md:px-10">{children}</main>
       </div>
     </div>

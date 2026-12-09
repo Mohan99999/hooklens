@@ -4,7 +4,7 @@
 |---|---|
 | 0 Planning | done |
 | 1 Foundation | API, worker, Postgres, Redis verified in Docker; web container added and checked in headless Chrome; awaiting review |
-| 2 Auth and organizations | in progress: steps 1-4 of 5 done (API complete; web forms remain) |
+| 2 Auth and organizations | all 5 steps built; awaiting review |
 | 3-10 | not started |
 
 ## Phase 1: what exists (verified 2026-11-27)
@@ -63,3 +63,10 @@
 - API test files now run one at a time (`apps/api/vitest.config.ts`) because they share a database.
 - Limits: no pagination on the organization list, no limit on how many organizations a user creates, no rename or delete.
 - Not built yet: web register, login and organization switching (step 5).
+
+## Phase 2, step 5 (2026-12-09)
+- Register and login pages, guarded dashboard, logout, organization switcher and creation.
+- `apps/web/src/lib/session.ts`: one shared refresh, then one retry; Web Locks between tabs.
+- 5 unit tests for the session logic. A headless Chrome journey (redirect, validation, register, switch, reload, expired access token, logout, login) passed; it was a one-off script and is NOT in the repository.
+- Not verified: two real tabs refreshing together, narrow (phone) layout, keyboard-only use.
+- No page to rename or delete an organization. Selected organization only labels the page until Phase 3 adds data.
