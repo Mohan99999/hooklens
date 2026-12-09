@@ -29,7 +29,7 @@ export function createApp({ logger, checks, webOrigin = "http://localhost:5173",
   });
 
   app.route("/", healthRoutes(checks));
-  if (auth) app.route("/api/v1/auth", authRoutes(auth));
+  if (auth) app.route("/api/v1/auth", authRoutes(auth, webOrigin));
 
   app.notFound((c) => c.json(fail("NOT_FOUND", "Route not found", c.get("requestId")), 404));
 

@@ -4,7 +4,7 @@
 |---|---|
 | 0 Planning | done |
 | 1 Foundation | API, worker, Postgres, Redis verified in Docker; web container added and checked in headless Chrome; awaiting review |
-| 2 Auth and organizations | in progress: steps 1-2 of 5 done (tables, register, login) |
+| 2 Auth and organizations | in progress: steps 1-3 of 5 done (tables, register, login, me, refresh, logout) |
 | 3-10 | not started |
 
 ## Phase 1: what exists (verified 2026-11-27)
@@ -49,3 +49,10 @@
 - Not built yet: auth middleware, `me`, refresh, logout, organization routes, web forms.
 - API now requires `JWT_ACCESS_SECRET` (32+ characters).
 - Migrations 0000-0002 also applied to the Neon database named in the local `.env` (it had no tables before).
+
+## Phase 2, step 3 (2026-12-08)
+- Auth middleware, `GET /auth/me`, `POST /auth/refresh` (rotation, reuse cancels the login), `POST /auth/logout`.
+- Refresh and logout require the dashboard `Origin`. Requests for one login are serialised with a Postgres advisory lock.
+- The lock's protection against a revoke/rotate race is not covered by a dedicated test.
+- Refresh has no rate limit. Each rotation gives a new 7 days, so an active login has no absolute maximum age. Old token rows are not yet cleaned up.
+- Not built yet: organization routes and isolation tests (step 4), web forms (step 5).
