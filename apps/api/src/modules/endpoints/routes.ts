@@ -62,6 +62,7 @@ export function endpointRoutes(auth: AuthDeps, deps: EndpointDeps, webOrigin: st
     const input = await readBody(c, createEndpointSchema);
     const url = await safeUrl(input.url);
     // The signing secret appears in this response and nowhere else.
+    c.header("Cache-Control", "no-store");
     return c.json(ok(await createEndpoint(db, orgId(c), { ...input, url }, deps.encryptionKey)), 201);
   });
 
@@ -82,9 +83,10 @@ export function endpointRoutes(auth: AuthDeps, deps: EndpointDeps, webOrigin: st
     return c.json(ok({ deleted: true }));
   });
 
-  app.post("/:endpointId/rotate-secret", sameOrigin, limit, async (c) =>
-    c.json(ok({ signingSecret: await rotateSecret(db, orgId(c), endpointId(c), deps.encryptionKey) })),
-  );
+  app.post("/:endpointId/rotate-secret", sameOrigin, limit, async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(ok({ signingSecret: await rotateSecret(db, orgId(c), endpointId(c), deps.encryptionKey) }));
+  });
 
   return app;
 }

@@ -4,6 +4,7 @@ import { cors } from "hono/cors";
 import { fail } from "@hooklens/shared";
 import { HttpError } from "./lib/errors.js";
 import type { Logger } from "./lib/logger.js";
+import { apiKeyRoutes } from "./modules/api-keys/routes.js";
 import { authRoutes, type AuthDeps } from "./modules/auth/routes.js";
 import { endpointRoutes, type EndpointDeps } from "./modules/endpoints/routes.js";
 import { organizationRoutes } from "./modules/organizations/routes.js";
@@ -34,6 +35,7 @@ export function createApp({ logger, checks, webOrigin = "http://localhost:5173",
   if (auth) {
     app.route("/api/v1/auth", authRoutes(auth, webOrigin));
     app.route("/api/v1/organizations", organizationRoutes(auth, webOrigin));
+    app.route("/api/v1/organizations/:orgId/api-keys", apiKeyRoutes(auth, webOrigin));
     if (endpoints) {
       app.route("/api/v1/organizations/:orgId/endpoints", endpointRoutes(auth, endpoints, webOrigin));
     }

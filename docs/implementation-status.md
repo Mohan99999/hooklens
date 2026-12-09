@@ -5,7 +5,7 @@
 | 0 Planning | done |
 | 1 Foundation | API, worker, Postgres, Redis verified in Docker; web container added and checked in headless Chrome; awaiting review |
 | 2 Auth and organizations | all 5 steps built; awaiting review |
-| 3 Endpoints and API keys | in progress: steps 1-3 of 5 done (tables, URL checks, endpoint API) |
+| 3 Endpoints and API keys | in progress: steps 1-4 of 5 done (API complete; dashboard pages remain) |
 | 4-10 | not started |
 
 ## Phase 1: what exists (verified 2026-11-27)
@@ -90,3 +90,9 @@
 - API now requires `SECRET_ENCRYPTION_KEY`. No way to re-encrypt existing secrets under a new key.
 - No pagination on the list (bounded by the limit of 50). Migration 0003 is not applied to Neon.
 - Not built yet: API keys (step 4), dashboard pages (step 5).
+
+## Phase 3, step 4 (2026-12-09)
+- API key create, list and revoke under `/api/v1/organizations/:orgId/api-keys`; only the SHA-256 hash and a short prefix are stored.
+- At most 20 active keys per organization; revoked rows are kept and have no cleanup.
+- Keys cannot yet be USED to authenticate anything: that and `last_used_at` arrive in Phase 4.
+- Not built yet: dashboard pages (step 5).
