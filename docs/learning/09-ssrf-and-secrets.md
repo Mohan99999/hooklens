@@ -10,6 +10,14 @@ Why checking the text of the URL is not enough:
 - The answer can change between our check and the connection (DNS rebinding).
 - A public URL can redirect to a private one.
 
+## Our first layer (`apps/api/src/lib/destination.ts`)
+1. Parse with `new URL`, which turns `2130706433` or `0x7f000001` into `127.0.0.1`.
+2. Allow only http/https (https only in production), no credentials.
+3. Resolve the name; EVERY address must be public.
+- IPv4 uses a block list. IPv6 allows only global unicast (`2000::/3`) minus special blocks, because
+  allowing a known-good range is safer than listing every bad one.
+- The error never says what a name resolved to.
+
 ## Hash or encrypt?
 - Need only to **compare** later: hash (API keys, passwords).
 - Need the **original** later: encrypt (signing secrets).

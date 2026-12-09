@@ -5,7 +5,7 @@
 | 0 Planning | done |
 | 1 Foundation | API, worker, Postgres, Redis verified in Docker; web container added and checked in headless Chrome; awaiting review |
 | 2 Auth and organizations | all 5 steps built; awaiting review |
-| 3 Endpoints and API keys | in progress: step 1 of 5 (tables and migration) done |
+| 3 Endpoints and API keys | in progress: steps 1-2 of 5 done (tables, URL checks) |
 | 4-10 | not started |
 
 ## Phase 1: what exists (verified 2026-11-27)
@@ -76,3 +76,9 @@
 - Tables `webhook_endpoints`, `endpoint_event_subscriptions`, `api_keys` (migration 0003, additions only).
 - Checked by hand on a scratch database: duplicate subscription, duplicate key hash and unknown organization are rejected; deleting an organization removes its rows.
 - Applied to the local development database. NOT applied to Neon.
+
+## Phase 3, step 2 (2026-12-09)
+- `apps/api/src/lib/destination.ts`: scheme, credential, length and resolved-address checks; 52 test cases.
+- NOT used by any route yet (step 3), and NOT complete SSRF protection: no check at connection time, no redirect handling (Phase 5).
+- Lives in the API app; the worker will need it in Phase 5, so it must move to a server-only shared package then.
+- A lookup that times out is refused, but the underlying system lookup is not cancelled.
