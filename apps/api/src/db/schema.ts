@@ -1,6 +1,6 @@
-// Phase 2 tables. Design and reasoning: docs/phase-2-design.md
+// Design and reasoning: docs/phase-2-design.md and docs/phase-3-design.md
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const id = () => uuid("id").primaryKey().defaultRandom();
 const time = (name: string) => timestamp(name, { withTimezone: true });
@@ -65,4 +65,55 @@ export const refreshTokens = pgTable(
     index("refresh_tokens_family_id_idx").on(t.familyId),
     index("refresh_tokens_user_id_idx").on(t.userId),
   ],
+);
+
+const organizationId = () =>
+  uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" });
+
+export const webhookEndpoints = pgTable(
+  "webhook_endpoints",
+  {
+    id: id(),
+    organizationId: organizationId(),
+    name: text("name").notNull(),
+    url: text("url").notNull(),
+    description: text("description").notNull().default(""),
+    enabled: boolean("enabled").notNull().default(true),
+    secretEncrypted: text("secret_encrypted").notNull(), // encrypted, not hashed: needed to sign
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: time("deleted_at"), // soft delete keeps delivery history meaningful
+  },
+  (t) => [index("webhook_endpoints_organization_id_idx").on(t.organizationId)],
+);
+
+export const endpointEventSubscriptions = pgTable(
+  "endpoint_event_subscriptions",
+  {
+    endpointId: uuid("endpoint_id")
+      .notNull()
+      .references(() => webhookEndpoints.id, { onDelete: "cascade" }),
+    eventType: text("event_type").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.endpointId, t.eventType] }),
+    index("endpoint_event_subscriptions_event_type_idx").on(t.eventType),
+  ],
+);
+
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: id(),
+    organizationId: organizationId(),
+    name: text("name").notNull(),
+    prefix: text("prefix").notNull(), // first characters, so people can tell keys apart
+    keyHash: text("key_hash").notNull().unique(), // the key itself is never stored
+    createdAt: createdAt(),
+    lastUsedAt: time("last_used_at"),
+    revokedAt: time("revoked_at"),
+  },
+  (t) => [index("api_keys_organization_id_idx").on(t.organizationId)],
 );

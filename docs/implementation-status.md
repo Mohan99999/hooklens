@@ -5,7 +5,8 @@
 | 0 Planning | done |
 | 1 Foundation | API, worker, Postgres, Redis verified in Docker; web container added and checked in headless Chrome; awaiting review |
 | 2 Auth and organizations | all 5 steps built; awaiting review |
-| 3-10 | not started |
+| 3 Endpoints and API keys | in progress: step 1 of 5 (tables and migration) done |
+| 4-10 | not started |
 
 ## Phase 1: what exists (verified 2026-11-27)
 - pnpm workspace: apps/api, apps/worker, apps/web, packages/shared.
@@ -70,3 +71,8 @@
 - 5 unit tests for the session logic. A headless Chrome journey (redirect, validation, register, switch, reload, expired access token, logout, login) passed; it was a one-off script and is NOT in the repository.
 - Not verified: two real tabs refreshing together, narrow (phone) layout, keyboard-only use.
 - No page to rename or delete an organization. Selected organization only labels the page until Phase 3 adds data.
+
+## Phase 3, step 1 (2026-12-09)
+- Tables `webhook_endpoints`, `endpoint_event_subscriptions`, `api_keys` (migration 0003, additions only).
+- Checked by hand on a scratch database: duplicate subscription, duplicate key hash and unknown organization are rejected; deleting an organization removes its rows.
+- Applied to the local development database. NOT applied to Neon.
