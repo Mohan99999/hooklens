@@ -4,7 +4,7 @@
 |---|---|
 | 0 Planning | done |
 | 1 Foundation | API, worker, Postgres, Redis verified in Docker; web container added and checked in headless Chrome; awaiting review |
-| 2 Auth and organizations | in progress: steps 1-3 of 5 done (tables, register, login, me, refresh, logout) |
+| 2 Auth and organizations | in progress: steps 1-4 of 5 done (API complete; web forms remain) |
 | 3-10 | not started |
 
 ## Phase 1: what exists (verified 2026-11-27)
@@ -56,3 +56,10 @@
 - The lock's protection against a revoke/rotate race is not covered by a dedicated test.
 - Refresh has no rate limit. Each rotation gives a new 7 days, so an active login has no absolute maximum age. Old token rows are not yet cleaned up.
 - Not built yet: organization routes and isolation tests (step 4), web forms (step 5).
+
+## Phase 2, step 4 (2026-12-09)
+- `GET` and `POST /api/v1/organizations`, `GET /api/v1/organizations/:orgId`; `requireMembership` middleware answers 404 to non-members.
+- 5 isolation tests; removing the user condition from the membership query makes 2 of them fail.
+- API test files now run one at a time (`apps/api/vitest.config.ts`) because they share a database.
+- Limits: no pagination on the organization list, no limit on how many organizations a user creates, no rename or delete.
+- Not built yet: web register, login and organization switching (step 5).

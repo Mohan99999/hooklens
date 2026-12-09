@@ -5,6 +5,7 @@ import { fail } from "@hooklens/shared";
 import { HttpError } from "./lib/errors.js";
 import type { Logger } from "./lib/logger.js";
 import { authRoutes, type AuthDeps } from "./modules/auth/routes.js";
+import { organizationRoutes } from "./modules/organizations/routes.js";
 import { requestId, type AppVars } from "./middleware/request-id.js";
 import { healthRoutes, type HealthCheck } from "./routes/health.js";
 
@@ -29,7 +30,10 @@ export function createApp({ logger, checks, webOrigin = "http://localhost:5173",
   });
 
   app.route("/", healthRoutes(checks));
-  if (auth) app.route("/api/v1/auth", authRoutes(auth, webOrigin));
+  if (auth) {
+    app.route("/api/v1/auth", authRoutes(auth, webOrigin));
+    app.route("/api/v1/organizations", organizationRoutes(auth, webOrigin));
+  }
 
   app.notFound((c) => c.json(fail("NOT_FOUND", "Route not found", c.get("requestId")), 404));
 

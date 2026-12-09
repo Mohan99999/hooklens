@@ -1,10 +1,9 @@
 import { Hono, type Context } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { fail, loginSchema, ok, registerSchema } from "@hooklens/shared";
-import type { z } from "zod";
 import type { Db } from "../../db/client.js";
 import { HttpError } from "../../lib/errors.js";
+import { readBody, smallBody } from "../../lib/http.js";
 import { rateLimit, type HitCounter } from "../../middleware/rate-limit.js";
 import { requireAuth, requireOrigin, type AuthVars } from "../../middleware/require-auth.js";
 import { endRefreshFamily, findUser, login, register, rotateRefreshToken, startRefreshFamily } from "./service.js";
@@ -18,23 +17,6 @@ export type AuthDeps = {
   clientIp: (c: Context) => string;
 };
 
-async function readBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
-  // Requiring JSON means another site's plain HTML form cannot submit here.
-  if (!c.req.header("content-type")?.startsWith("application/json")) {
-    throw new HttpError(400, "INVALID_CONTENT_TYPE", "Send application/json");
-  }
-  const body: unknown = await c.req.json().catch(() => {
-    throw new HttpError(400, "INVALID_JSON", "Body is not valid JSON");
-  });
-  const result = schema.safeParse(body);
-  if (!result.success) {
-    // Field names and rules only; never echo the submitted values.
-    const message = result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-    throw new HttpError(422, "VALIDATION_FAILED", message);
-  }
-  return result.data;
-}
-
 export function authRoutes(deps: AuthDeps, webOrigin: string) {
   const app = new Hono<{ Variables: AuthVars }>();
   const sameOrigin = requireOrigin(webOrigin);
@@ -42,13 +24,6 @@ export function authRoutes(deps: AuthDeps, webOrigin: string) {
   const refreshPath = "/api/v1/auth"; // the refresh token is sent only to the auth routes
   const limit = (name: string) =>
     rateLimit({ name, limit: 10, windowSeconds: 60, hit: deps.hit, clientIp: deps.clientIp });
-  const small = bodyLimit({
-    maxSize: 10 * 1024,
-    onError: () => {
-      throw new HttpError(413, "PAYLOAD_TOO_LARGE", "Request body is too large");
-    },
-  });
-
   async function setSessionCookies(c: Context, userId: string, refresh: string) {
     const access = await createAccessToken(userId, deps.jwtSecret);
     setCookie(c, "hl_access", access, { ...common, path: "/", maxAge: ACCESS_TTL_SECONDS });
@@ -63,13 +38,13 @@ export function authRoutes(deps: AuthDeps, webOrigin: string) {
   const startSession = async (c: Context, userId: string) =>
     setSessionCookies(c, userId, await startRefreshFamily(deps.db, userId));
 
-  app.post("/register", limit("register"), small, async (c) => {
+  app.post("/register", limit("register"), smallBody, async (c) => {
     const created = await register(deps.db, await readBody(c, registerSchema));
     await startSession(c, created.user.id);
     return c.json(ok(created), 201);
   });
 
-  app.post("/login", limit("login"), small, async (c) => {
+  app.post("/login", limit("login"), smallBody, async (c) => {
     const user = await login(deps.db, await readBody(c, loginSchema));
     await startSession(c, user.id);
     return c.json(ok({ user }));
